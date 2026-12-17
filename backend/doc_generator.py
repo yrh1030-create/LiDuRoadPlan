@@ -1005,204 +1005,246 @@ def generate_contract_docx(project: dict[str, Any], output_dir: Path) -> Path:
     return out_path
 
 
-def generate_field_measurement_docx(project: dict[str, Any], output_dir: Path) -> Path:
-    """Generate Field Measurement Record Sheet (现场收方记录单) bound to project BOQ."""
-    output_dir.mkdir(parents=True, exist_ok=True)
+# ---------------------------------------------------------------- 收方单 / 验收单（V2.1：界面中可编辑，导出时按编辑内容生成）
+def _num_or_none(v):
+    try:
+        if v in (None, ""):
+            return None
+        return to_decimal(str(v).replace(",", ""))
+    except Exception:
+        return None
+
+
+def _fmt_qty(v) -> str:
+    d = _num_or_none(v)
+    if d is None:
+        return str(v or "")
+    return f"{r2(d):.2f}"
+
+
+def default_field_doc(project: dict[str, Any]) -> dict[str, Any]:
+    items = [c for c in (project.get("cost_items") or []) if c.get("enabled", True)]
+    calc_rows = []
+    for c in items:
+        formula = (c.get("formula_text") or "").split("=")[0].strip() if "=" in (c.get("formula_text") or "") else (c.get("formula_text") or "")
+        calc_rows.append({"part": "", "item": c["name"], "formula": formula, "unit": c.get("unit", ""),
+                          "qty": c.get("effective_qty", ""), "remark": "现场实测"})
+    settle_rows = [{"name": c["name"], "unit": c.get("unit", ""), "qty": c.get("effective_qty", ""), "price": c.get("unit_price", "")} for c in items]
+    return {
+        "content": f"{project.get('name', '')}工程量现场收方",
+        "calc_rows": calc_rows,
+        "settle_rows": settle_rows,
+        "conclusion": "经建设单位、监督单位、施工单位现场共同测量，上述工程量属实。",
+    }
+
+
+def default_acceptance_doc(project: dict[str, Any]) -> dict[str, Any]:
+    items = [c for c in (project.get("cost_items") or []) if c.get("enabled", True)]
+    return {
+        "people": "",
+        "time": "",
+        "rows": [{"name": c["name"], "unit": c.get("unit", ""), "price": c.get("unit_price", ""),
+                  "design_qty": c.get("effective_qty", ""), "accept_qty": ""} for c in items],
+        "opinion": "",
+    }
+
+
+def _new_a4(top=2.2, bottom=2.0, lr=2.2):
     doc = docx.Document()
     sec = doc.sections[0]
     sec.page_width = Cm(21.0)
     sec.page_height = Cm(29.7)
-    sec.top_margin = Cm(1.8)
-    sec.bottom_margin = Cm(1.8)
-    sec.left_margin = Cm(2.0)
-    sec.right_margin = Cm(2.0)
+    sec.top_margin = Cm(top)
+    sec.bottom_margin = Cm(bottom)
+    sec.left_margin = Cm(lr)
+    sec.right_margin = Cm(lr)
+    return doc
 
-    totals = project.get("totals") or {}
-    enabled_items = [c for c in (project.get("cost_items") or []) if c.get("enabled", True)]
 
-    p_t = doc.add_paragraph()
-    p_t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_t.paragraph_format.space_after = Pt(10)
-    _set_run_font(p_t.add_run("现场收方记录单"), "方正小标宋_GBK", "Times New Roman", 18.0, bold=True)
-
-    p_meta = doc.add_paragraph()
-    p_meta.paragraph_format.space_after = Pt(8)
-    _set_run_font(
-        p_meta.add_run(
-            f"工程名称：涪陵区李渡街道{project['name']}工程    工程地点：{project.get('location') or '李渡街道'}\n"
-            f"方案概算控制额：¥{totals.get('final_total_formatted', '0.00')}元（大写：人民币{totals.get('rmb_uppercase', '零元整')}）"
-        ),
-        "仿宋", "Times New Roman", 11.5,
-    )
-
-    p_h1 = doc.add_paragraph()
-    p_h1.paragraph_format.space_before = Pt(4)
-    p_h1.paragraph_format.space_after = Pt(4)
-    _set_run_font(p_h1.add_run("一、工程量计算与现场收方对照表"), "黑体", "Times New Roman", 12.0, bold=True)
-
-    tbl = doc.add_table(rows=len(enabled_items) + 2, cols=7)
+def _grid(doc, headers, rows, widths, size=12.0, bold_last=False, aligns=None):
+    tbl = doc.add_table(rows=len(rows) + 1, cols=len(headers))
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    widths = [Cm(1.1), Cm(4.8), Cm(1.3), Cm(2.0), Cm(2.0), Cm(2.4), Cm(3.4)]
-    headers = ["序号", "工程项目", "单位", "设计/方案量", "现场实收量", "综合单价(元)", "计算式/备注"]
-
-    for ci, h in enumerate(headers):
-        cell = tbl.rows[0].cells[ci]
-        cell.width = widths[ci]
+    _set_row_header(tbl.rows[0])
+    for j, h in enumerate(headers):
+        cell = tbl.rows[0].cells[j]
+        cell.width = widths[j]
+        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         _set_cell_borders(cell)
-        _set_cell_shading(cell, "E8EEF5")
-        p = cell.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        _set_run_font(p.add_run(h), "黑体", "Times New Roman", 11.0, bold=True)
-
-    for ri, c in enumerate(enabled_items, 1):
-        vals = [
-            str(ri), c["name"], c["unit"], c["effective_qty"], "",
-            fmt_money(to_decimal(c["unit_price"])), c.get("formula_text") or c.get("remark") or "",
-        ]
-        for ci, v in enumerate(vals):
-            cell = tbl.rows[ri].cells[ci]
-            cell.width = widths[ci]
+        _set_cell_margins(cell, top=70, bottom=70, left=70, right=70)
+        para = cell.paragraphs[0]
+        para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        _set_run_font(para.add_run(h), "黑体", "Times New Roman", size, bold=True)
+    for i, vals in enumerate(rows, 1):
+        last = bold_last and i == len(rows)
+        _set_row_cant_split(tbl.rows[i])
+        for j, v in enumerate(vals):
+            cell = tbl.rows[i].cells[j]
+            cell.width = widths[j]
+            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             _set_cell_borders(cell)
-            p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if ci in (0, 2) else (WD_ALIGN_PARAGRAPH.RIGHT if ci in (3, 4, 5) else WD_ALIGN_PARAGRAPH.LEFT)
-            _set_run_font(p.add_run(v), "仿宋", "Times New Roman", 11.0)
+            _set_cell_margins(cell, top=70, bottom=70, left=70, right=70)
+            para = cell.paragraphs[0]
+            al = (aligns or ["c"] * len(headers))[j]
+            para.alignment = {"c": WD_ALIGN_PARAGRAPH.CENTER, "l": WD_ALIGN_PARAGRAPH.LEFT, "r": WD_ALIGN_PARAGRAPH.RIGHT}[al]
+            _set_run_font(para.add_run(str(v)), "黑体" if last else "仿宋", "Times New Roman", size, bold=last)
+    return tbl
 
-    # Summary row
-    tot_row = tbl.rows[-1]
-    for ci, v in enumerate(["", "结算金额合计（由实收量核定）", "", "", "", "", ""]):
-        cell = tot_row.cells[ci]
-        cell.width = widths[ci]
-        _set_cell_borders(cell)
-        _set_cell_shading(cell, "F5F7FA")
-        _set_run_font(cell.paragraphs[0].add_run(v), "黑体", "Times New Roman", 11.0, bold=True)
 
-    p_h2 = doc.add_paragraph()
-    p_h2.paragraph_format.space_before = Pt(14)
-    p_h2.paragraph_format.space_after = Pt(6)
-    _set_run_font(p_h2.add_run("二、现场收方简图与说明（手工绘制或附现场测量照片）"), "黑体", "Times New Roman", 12.0, bold=True)
+def _heading(doc, text, size=14.0, before=10, after=4):
+    ph = doc.add_paragraph()
+    ph.paragraph_format.space_before = Pt(before)
+    ph.paragraph_format.space_after = Pt(after)
+    _set_run_font(ph.add_run(text), "黑体", "Times New Roman", size, bold=True)
+    return ph
 
+
+def _text(doc, text, size=13.0, indent=True, before=0, after=2, line=24):
+    for ln in [x for x in str(text or "").split("\n")] or [""]:
+        pp = doc.add_paragraph()
+        pf = pp.paragraph_format
+        pf.space_before = Pt(before)
+        pf.space_after = Pt(after)
+        pf.line_spacing = Pt(line)
+        if indent:
+            pf.first_line_indent = Pt(size * 2)
+        _set_run_font(pp.add_run(ln), "仿宋", "Times New Roman", size)
+
+
+def generate_field_measurement_docx(project: dict[str, Any], output_dir: Path) -> Path:
+    """现场收方记录单：格式参照街道已用收方单（工程名称 / 收方简图 / 工程量计算表 / 结算价格 / 收方结论 / 签认栏）。"""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    fd = dict(default_field_doc(project))
+    fd.update({k: v for k, v in ((project.get("contract_info") or {}).get("field_doc") or {}).items() if v is not None})
+    name = project.get("name") or "农村公路整治"
+    proj_name = name if name.startswith(("涪陵区", "李渡街道")) else f"涪陵区李渡街道{name}"
+    if not proj_name.endswith("工程"):
+        proj_name += "工程"
+
+    doc = _new_a4(1.8, 1.8, 2.0)
+    pt = doc.add_paragraph()
+    pt.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    pt.paragraph_format.space_after = Pt(10)
+    _set_run_font(pt.add_run("现场收方记录单"), "方正小标宋_GBK", "Times New Roman", 20.0, bold=True)
+
+    head = doc.add_table(rows=2, cols=2)
+    head.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for i, (k, v) in enumerate((("工程名称：", proj_name), ("工程内容、部位、签证事项：", fd.get("content") or ""))):
+        for j, t in enumerate((k, v)):
+            cell = head.rows[i].cells[j]
+            cell.width = Cm(4.6) if j == 0 else Cm(12.4)
+            _set_cell_borders(cell)
+            _set_cell_margins(cell, top=80, bottom=80)
+            _set_run_font(cell.paragraphs[0].add_run(t), "黑体" if j == 0 else "仿宋", "Times New Roman", 12.0)
+
+    _heading(doc, "一、现场收方简图")
     box = doc.add_table(rows=1, cols=1)
     box.alignment = WD_TABLE_ALIGNMENT.CENTER
-    bcell = box.rows[0].cells[0]
-    bcell.width = Cm(17.0)
-    _set_cell_borders(bcell)
-    bp = bcell.paragraphs[0]
-    bp.paragraph_format.space_before = Pt(4)
-    bp.paragraph_format.space_after = Pt(90)
-    _set_run_font(bp.add_run("现场实测尺寸复核记录："), "仿宋", "Times New Roman", 10.5, color=(100, 100, 100))
+    bc = box.rows[0].cells[0]
+    bc.width = Cm(17.0)
+    _set_cell_borders(bc)
+    bp = bc.paragraphs[0]
+    bp.paragraph_format.space_after = Pt(110)
+    _set_run_font(bp.add_run("（现场测量示意图，可手绘或粘贴照片）"), "仿宋", "Times New Roman", 11.0, color=(120, 120, 120))
 
-    p_h3 = doc.add_paragraph()
-    p_h3.paragraph_format.space_before = Pt(14)
-    p_h3.paragraph_format.space_after = Pt(6)
-    _set_run_font(p_h3.add_run("三、三方签认栏"), "黑体", "Times New Roman", 12.0, bold=True)
+    _heading(doc, "二、工程量计算表")
+    calc = fd.get("calc_rows") or []
+    _grid(doc, ["序号", "部位", "计算项目", "计算式", "单位", "工程量", "备注"],
+          [[str(i), r.get("part", ""), r.get("item", ""), r.get("formula", ""), r.get("unit", ""), _fmt_qty(r.get("qty")), r.get("remark", "")]
+           for i, r in enumerate(calc, 1)] or [["", "", "", "", "", "", ""]],
+          [Cm(1.2), Cm(2.0), Cm(4.0), Cm(3.6), Cm(1.4), Cm(2.0), Cm(2.8)], 11.0,
+          aligns=["c", "c", "l", "l", "c", "r", "l"])
 
+    _heading(doc, "三、结算价格")
+    rows, total = [], Decimal("0")
+    for i, r in enumerate(fd.get("settle_rows") or [], 1):
+        q, pr = _num_or_none(r.get("qty")), _num_or_none(r.get("price"))
+        amt = r2(q * pr) if q is not None and pr is not None else None
+        if amt is not None:
+            total += amt
+        rows.append([str(i), r.get("name", ""), r.get("unit", ""), _fmt_qty(r.get("qty")),
+                     fmt_money(r2(pr)) if pr is not None else "", fmt_money(amt) if amt is not None else ""])
+    total = r2(total)
+    rows.append(["", "结算合计", "", "", "", fmt_money(total)])
+    _grid(doc, ["序号", "工程项目", "单位", "结算工程量", "单价（元）", "金额（元）"], rows,
+          [Cm(1.2), Cm(6.6), Cm(1.6), Cm(2.4), Cm(2.4), Cm(2.8)], 12.0, bold_last=True,
+          aligns=["c", "l", "c", "r", "r", "r"])
+    _text(doc, f"结算金额（小写）：¥{fmt_money(total)}元    （大写）：人民币{rmb_uppercase(total)}", 12.5, indent=False, before=6)
+
+    _heading(doc, "四、收方结论")
+    _text(doc, fd.get("conclusion") or "", 12.5)
+
+    _heading(doc, "五、签认栏")
     sig = doc.add_table(rows=2, cols=3)
     sig.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for ci, label in enumerate(["建设单位（签字）：", "监督单位/村社（签字）：", "施工单位（签字）："]):
-        c0 = sig.rows[0].cells[ci]
-        c1 = sig.rows[1].cells[ci]
-        _set_cell_borders(c0)
-        _set_cell_borders(c1)
-        _set_cell_margins(c0, top=80, bottom=240, left=80, right=80)
-        _set_cell_margins(c1, top=60, bottom=60, left=80, right=80)
-        _set_run_font(c0.paragraphs[0].add_run(label), "仿宋", "Times New Roman", 10.5)
+    for j, label in enumerate(["建设单位：", "监督单位：", "施工单位："]):
+        c0, c1 = sig.rows[0].cells[j], sig.rows[1].cells[j]
+        for cc in (c0, c1):
+            cc.width = Cm(5.6)
+            _set_cell_borders(cc)
+        _set_cell_margins(c0, top=80, bottom=520)
+        _set_run_font(c0.paragraphs[0].add_run(label), "仿宋", "Times New Roman", 12.0)
         p1 = c1.paragraphs[0]
         p1.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        _set_run_font(p1.add_run("      年    月    日"), "仿宋", "Times New Roman", 10.5)
+        _set_run_font(p1.add_run("年    月    日"), "仿宋", "Times New Roman", 12.0)
 
-    out_path = save_docx(doc, output_dir / make_ascii_filename(project["name"], "field_measurement", "docx"))
-    return out_path
+    return save_docx(doc, output_dir / make_ascii_filename(project["name"], "field_measurement", "docx"))
 
 
 def generate_acceptance_docx(project: dict[str, Any], output_dir: Path) -> Path:
-    """工程验收单：格式参照李渡街道已用验收单（项目名称/单价/设计工程量/验收工程量/总价）。"""
+    """工程验收单：格式参照街道已用验收单（项目名称 / 单价 / 设计工程量 / 验收工程量 / 总价）；界面中编辑的内容一并导出。"""
     output_dir.mkdir(parents=True, exist_ok=True)
-    doc = docx.Document()
-    sec = doc.sections[0]
-    sec.page_width = Cm(21.0)
-    sec.page_height = Cm(29.7)
-    sec.top_margin = Cm(2.2)
-    sec.bottom_margin = Cm(2.0)
-    sec.left_margin = Cm(2.2)
-    sec.right_margin = Cm(2.2)
-
     ci = project.get("contract_info") or {}
-    totals = project.get("totals") or {}
-    enabled_items = [c for c in (project.get("cost_items") or []) if c.get("enabled", True)]
+    ad = dict(default_acceptance_doc(project))
+    ad.update({k: v for k, v in (ci.get("acceptance_doc") or {}).items() if v is not None})
     name = project.get("name") or "农村公路整治"
     title = name if name.startswith("李渡街道") else f"李渡街道{name}"
     title = title if title.endswith("工程") else title + "工程"
 
-    p_t = doc.add_paragraph()
-    p_t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_t.paragraph_format.space_after = Pt(12)
-    _set_run_font(p_t.add_run(f"{title}验收单"), "方正小标宋_GBK", "Times New Roman", 20.0, bold=True)
+    doc = _new_a4(2.2, 2.0, 2.2)
+    pt = doc.add_paragraph()
+    pt.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    pt.paragraph_format.space_after = Pt(12)
+    _set_run_font(pt.add_run(f"{title}验收单"), "方正小标宋_GBK", "Times New Roman", 20.0, bold=True)
 
-    meta = doc.add_table(rows=3, cols=2)
+    meta = doc.add_table(rows=2, cols=2)
     _set_table_no_borders(meta)
-    meta_vals = [
-        ("验收人员：", f"施工单位：{ci.get('contractor_name') or ''}"),
-        ("验收时间：      年    月    日", f"工程地点：{_contract_place(project)}"),
-        (f"合同金额：{totals.get('final_total_formatted', '0.00')}元", f"资金来源：{project.get('funding_source') or ''}"),
-    ]
-    for ri, (l, r) in enumerate(meta_vals):
-        for cj, v in enumerate((l, r)):
-            p = meta.rows[ri].cells[cj].paragraphs[0]
-            p.paragraph_format.space_after = Pt(4)
-            _set_run_font(p.add_run(v), "仿宋", "Times New Roman", 13.0)
-
+    vals = [(f"验收人员：{ad.get('people') or ''}", f"施工单位：{ci.get('contractor_name') or ''}"),
+            (f"验收时间：{ad.get('time') or '      年    月    日'}", f"工程地点：{_contract_place(project)}")]
+    for i, (l, r_) in enumerate(vals):
+        for j, v in enumerate((l, r_)):
+            para = meta.rows[i].cells[j].paragraphs[0]
+            para.paragraph_format.space_after = Pt(4)
+            _set_run_font(para.add_run(v), "仿宋", "Times New Roman", 13.0)
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
-    headers = ["序号", "项目名称", "单价", "设计工程量", "验收工程量", "总价（元）"]
-    widths = [Cm(1.3), Cm(6.0), Cm(2.6), Cm(2.6), Cm(2.4), Cm(2.6)]
-    rows = []
-    for i, c in enumerate(enabled_items, 1):
-        unit = c.get("unit") or ""
-        rows.append([str(i), c["name"], f"{fmt_money(to_decimal(c['unit_price']))}元/{unit}", f"{c['effective_qty']}{unit}", "", ""])
-    if totals.get("org_fee_enabled"):
-        rows.append([str(len(rows) + 1), totals.get("org_fee_name") or "安全文明施工费及施工组织费", f"按{totals.get('org_fee_rate', '3')}%计", "1项", "", ""])
-    if totals.get("tax_enabled"):
-        rows.append([str(len(rows) + 1), f"税金（{totals.get('tax_rate', '3')}%）", "—", "1项", "", ""])
-    rows.append(["", "合计", "", "", "", ""])
 
-    tbl = doc.add_table(rows=len(rows) + 1, cols=len(headers))
-    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _set_row_header(tbl.rows[0])
-    for cj, h in enumerate(headers):
-        cell = tbl.rows[0].cells[cj]
-        cell.width = widths[cj]
-        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        _set_cell_borders(cell)
-        _set_cell_margins(cell, top=80, bottom=80)
-        p = cell.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        _set_run_font(p.add_run(h), "黑体", "Times New Roman", 12.0, bold=True)
-    for ri, vals in enumerate(rows, 1):
-        is_total = ri == len(rows)
-        _set_row_cant_split(tbl.rows[ri])
-        for cj, v in enumerate(vals):
-            cell = tbl.rows[ri].cells[cj]
-            cell.width = widths[cj]
-            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            _set_cell_borders(cell)
-            _set_cell_margins(cell, top=90, bottom=90)
-            p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if cj == 1 and not is_total else WD_ALIGN_PARAGRAPH.CENTER
-            _set_run_font(p.add_run(v), "黑体" if is_total else "仿宋", "Times New Roman", 12.0, bold=is_total)
+    rows, total, any_acc = [], Decimal("0"), False
+    for i, r in enumerate(ad.get("rows") or [], 1):
+        pr, aq = _num_or_none(r.get("price")), _num_or_none(r.get("accept_qty"))
+        unit = r.get("unit") or ""
+        amt = r2(pr * aq) if pr is not None and aq is not None else None
+        if amt is not None:
+            total += amt
+            any_acc = True
+        rows.append([str(i), r.get("name", ""), f"{fmt_money(r2(pr))}元/{unit}" if pr is not None else "",
+                     f"{_fmt_qty(r.get('design_qty'))}{unit}" if r.get("design_qty") not in (None, "") else "",
+                     f"{_fmt_qty(aq)}{unit}" if aq is not None else "", fmt_money(amt) if amt is not None else ""])
+    rows.append(["", "合计", "", "", "", fmt_money(r2(total)) if any_acc else ""])
+    _grid(doc, ["序号", "项目名称", "单价", "设计工程量", "验收工程量", "总价（元）"], rows,
+          [Cm(1.3), Cm(6.0), Cm(2.6), Cm(2.6), Cm(2.4), Cm(2.6)], 12.0, bold_last=True,
+          aligns=["c", "l", "c", "c", "c", "r"])
 
-    p_conc = doc.add_paragraph()
-    p_conc.paragraph_format.space_before = Pt(16)
-    p_conc.paragraph_format.line_spacing = Pt(26)
-    _set_run_font(p_conc.add_run("验收意见：\n\n\n"), "仿宋", "Times New Roman", 13.0)
+    _text(doc, "验收意见：" + (ad.get("opinion") or ""), 13.0, indent=False, before=14, line=26)
+    if not ad.get("opinion"):
+        _text(doc, "\n", 13.0, indent=False)
     sig = doc.add_table(rows=2, cols=3)
     _set_table_no_borders(sig)
-    for cj, label in enumerate(["建设单位（签字）：", "村（社区）（签字）：", "施工单位（签字）："]):
-        _set_run_font(sig.rows[0].cells[cj].paragraphs[0].add_run(label), "仿宋", "Times New Roman", 13.0)
-        p1 = sig.rows[1].cells[cj].paragraphs[0]
+    for j, label in enumerate(["建设单位（签字）：", "村（社区）（签字）：", "施工单位（签字）："]):
+        _set_run_font(sig.rows[0].cells[j].paragraphs[0].add_run(label), "仿宋", "Times New Roman", 13.0)
+        p1 = sig.rows[1].cells[j].paragraphs[0]
         p1.paragraph_format.space_before = Pt(24)
         _set_run_font(p1.add_run("    年   月   日"), "仿宋", "Times New Roman", 12.0)
 
-    out_path = save_docx(doc, output_dir / make_ascii_filename(project["name"], "acceptance", "docx"))
-    return out_path
+    return save_docx(doc, output_dir / make_ascii_filename(project["name"], "acceptance", "docx"))
 
 
 def convert_docx_to_pdf_windows(docx_path: Path) -> tuple[Path | None, str]:

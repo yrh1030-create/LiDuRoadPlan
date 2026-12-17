@@ -178,3 +178,31 @@ class TestV21(unittest.TestCase):
         proj = {"measures": [], "cost_items": built["payload"]["cost_items"], "fee_config": built["fee_config"]}
         out = sync_and_calculate(proj)
         self.assertEqual(out["totals"]["final_total"], "6312.36")
+
+
+class TestV21Forms(unittest.TestCase):
+    def test_field_and_acceptance_use_edited_forms(self):
+        import tempfile
+        from pathlib import Path
+
+        import docx
+        from backend.db import Database
+        from backend.doc_generator import generate_acceptance_docx, generate_field_measurement_docx
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Database(Path(tmp), app_version="2.1.0")
+            proj = db.create_project({"name": "测试表单整治", "scenario": "pavement_wall"})
+            proj["contract_info"] = {
+                "field_doc": {"content": "第一处收方", "calc_rows": [], "conclusion": "属实。",
+                              "settle_rows": [{"name": "C25路面", "unit": "m³", "qty": "10", "price": "500"}]},
+                "acceptance_doc": {"people": "验收组", "rows": [{"name": "C25路面", "unit": "m³", "price": "500", "design_qty": "12", "accept_qty": "11"}]},
+            }
+            f = docx.Document(str(generate_field_measurement_docx(proj, db.exports_dir)))
+            ft = "\n".join(c.text for t in f.tables for r in t.rows for c in r.cells) + "\n".join(p.text for p in f.paragraphs)
+            self.assertIn("第一处收方", ft)
+            self.assertIn("5,000.00", ft)
+            self.assertIn("伍仟元整", ft)
+            a = docx.Document(str(generate_acceptance_docx(proj, db.exports_dir)))
+            at = "\n".join(c.text for t in a.tables for r in t.rows for c in r.cells)
+            self.assertIn("验收人员：验收组", at)
+            self.assertIn("5,500.00", at)

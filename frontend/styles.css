@@ -827,3 +827,25 @@ input[type="checkbox"] { accent-color: var(--primary); width: 15px; height: 15px
 #ctContent { width: 100%; }
 #reportStaleBanner .btn-row { gap: 6px; }
 #reportStaleBanner { flex-direction: column; align-items: flex-start; }
+
+/* V2.1 · 收方单 / 验收单 可编辑排版 */
+.form-switch { display: flex; align-items: center; gap: 8px; margin: 16px 0 10px; flex-wrap: wrap; }
+.form-switch .doc-tab { flex: none; }
+.word-page.form-page { padding: 64px 70px 80px; font-size: 16px; line-height: 28px; }
+.form-page .form-title { font-size: 28px; line-height: 40px; margin-bottom: 18px; }
+.form-state { color: #8a6d1d; background: #fff8e1; border: 1px dashed #f0c36d; border-radius: 6px; padding: 4px 10px; margin: -30px 0 18px; font-family: "Microsoft YaHei", sans-serif; line-height: 1.5; }
+.form-h { font-family: "黑体", SimHei, sans-serif; font-size: 18px; margin: 16px 0 8px; }
+.form-page .word-table { font-size: 15px; }
+.form-head th { text-align: left; padding-left: 10px; }
+.sketch-box { border: 1px solid #000; height: 170px; color: #999; font-size: 14px; padding: 8px 10px; }
+.form-line { margin: 8px 0 0; font-size: 16px; }
+.form-text { min-height: 64px; border: 1px dashed #c9d2e0; padding: 6px 10px; white-space: pre-wrap; text-indent: 2em; }
+.form-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 30px; font-size: 17px; margin-bottom: 12px; }
+.form-meta .ce.inline { display: inline-block; min-width: 160px; border-bottom: 1px solid #000; padding: 0 4px; }
+.sig-table td { height: 46px; vertical-align: top; }
+.sig-table tr + tr td { height: 30px; vertical-align: bottom; }
+.sig-table.noborder td { border: none !important; }
+.ce { outline: none; cursor: text; transition: background .12s; }
+.ce:hover { background: #f4f8ff; }
+.ce:focus { background: #fffbea; box-shadow: inset 0 0 0 2px #2563eb; }
+td.ce.fill:empty::before, td.ce.fill:not(:focus):empty::before { content: "填写"; color: #c0c6d0; }

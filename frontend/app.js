@@ -1312,6 +1312,186 @@ async function handleAnalyzePhotos() {
   document.getElementById("btnDismissAiDraft").addEventListener("click", () => box.classList.add("hidden"));
 }
 
+
+// ---------- 收方单 / 验收单：可编辑 Word 排版（V2.1） ----------
+function rmbUpper(n) {
+  if (n == null || isNaN(n)) return "";
+  const digit = ["零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖"];
+  const unit = [["元", "万", "亿"], ["", "拾", "佰", "仟"]];
+  const cents = Math.round(Math.abs(n) * 100);
+  let s = "";
+  const jiao = Math.floor(cents / 10) % 10, fen = cents % 10;
+  if (jiao) s += digit[jiao] + "角";
+  if (fen) s += (jiao ? "" : "零") + digit[fen] + "分";
+  s = s || "整";
+  let m = Math.floor(cents / 100);
+  let intPart = "";
+  for (let i = 0; i < unit[0].length && m > 0; i++) {
+    let part = "";
+    for (let j = 0; j < unit[1].length && m > 0; j++) {
+      part = digit[m % 10] + unit[1][j] + part;
+      m = Math.floor(m / 10);
+    }
+    intPart = part.replace(/(零.)*零$/, "").replace(/^$/, "零") + unit[0][i] + intPart;
+  }
+  intPart = intPart.replace(/(零.)*零元/, "元").replace(/(零.)+/g, "零");
+  if (!intPart) return s === "整" ? "零元整" : s.replace(/^零/, "");
+  return intPart + (s === "整" ? "整" : s);
+}
+function numOf(v) {
+  const x = parseFloat(String(v == null ? "" : v).replace(/[,，\s]/g, ""));
+  return isFinite(x) ? x : null;
+}
+function money2(x) {
+  return x == null ? "" : x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function enabledItems(p) {
+  return (p.cost_items || []).filter((c) => c.enabled);
+}
+function defaultFieldDoc(p) {
+  const items = enabledItems(p);
+  return {
+    content: `${p.name || ""}工程量现场收方`,
+    calc_rows: items.map((c) => ({ part: "", item: c.name, formula: String(c.formula_text || "").includes("=") ? String(c.formula_text).split("=")[0].trim() : (c.formula_text || ""), unit: c.unit, qty: c.effective_qty, remark: "现场实测" })),
+    settle_rows: items.map((c) => ({ name: c.name, unit: c.unit, qty: c.effective_qty, price: c.unit_price })),
+    conclusion: "经建设单位、监督单位、施工单位现场共同测量，上述工程量属实。",
+  };
+}
+function defaultAcceptDoc(p) {
+  return { people: "", time: "", rows: enabledItems(p).map((c) => ({ name: c.name, unit: c.unit, price: c.unit_price, design_qty: c.effective_qty, accept_qty: "" })), opinion: "" };
+}
+const FORM_KEY = { field: "field_doc", acceptance: "acceptance_doc" };
+function formDoc(kind, materialize) {
+  const p = state.currentProject;
+  const ci = p.contract_info || {};
+  if (ci[FORM_KEY[kind]]) return ci[FORM_KEY[kind]];
+  const d = kind === "field" ? defaultFieldDoc(p) : defaultAcceptDoc(p);
+  if (materialize) {
+    p.contract_info = Object.assign({}, ci, { [FORM_KEY[kind]]: d });
+  }
+  return d;
+}
+function formProjName(p) {
+  let n = p.name || "";
+  if (!/^(涪陵区|李渡街道)/.test(n)) n = "涪陵区李渡街道" + n;
+  return n.endsWith("工程") ? n : n + "工程";
+}
+const ceCell = (val, k, cls = "") => `<td contenteditable="true" spellcheck="false" class="ce ${cls}" data-k="${k}">${esc(val == null ? "" : val)}</td>`;
+function renderFieldPage() {
+  const p = state.currentProject;
+  const fd = formDoc("field", false);
+  const saved = !!(p.contract_info || {}).field_doc;
+  document.getElementById("fieldPage").innerHTML = `
+    <div class="form-state xs">${saved ? "已按本页修改内容保存（预算再变化不会自动改本单；需要时右键“按最新预算重新生成”）" : "当前内容按最新预算自动生成，修改任何一格后即保存为本单内容"}</div>
+    <div class="wp-title form-title">现场收方记录单</div>
+    <table class="word-table form-head">
+      <tr><th style="width:200px">工程名称</th><td>${esc(formProjName(p))}</td></tr>
+      <tr><th>工程内容、部位、签证事项</th><td contenteditable="true" spellcheck="false" class="ce" data-f="content">${esc(fd.content || "")}</td></tr>
+    </table>
+    <div class="form-h">一、现场收方简图</div>
+    <div class="sketch-box">（现场测量示意图，可手绘或粘贴照片）</div>
+    <div class="form-h">二、工程量计算表</div>
+    <table class="word-table" data-tbl="calc_rows">
+      <thead><tr><th style="width:58px">序号</th><th style="width:80px">部位</th><th>计算项目</th><th style="width:150px">计算式</th><th style="width:56px">单位</th><th style="width:80px">工程量</th><th style="width:96px">备注</th></tr></thead>
+      <tbody>${(fd.calc_rows || []).map((r, i) => `<tr data-i="${i}"><td class="c">${i + 1}</td>${ceCell(r.part, "part", "c")}${ceCell(r.item, "item")}${ceCell(r.formula, "formula")}${ceCell(r.unit, "unit", "c")}${ceCell(r.qty, "qty", "r")}${ceCell(r.remark, "remark")}</tr>`).join("")}</tbody>
+    </table>
+    <div class="form-h">三、结算价格</div>
+    <table class="word-table" data-tbl="settle_rows">
+      <thead><tr><th style="width:58px">序号</th><th>工程项目</th><th style="width:56px">单位</th><th style="width:96px">结算工程量</th><th style="width:96px">单价（元）</th><th style="width:116px">金额（元）</th></tr></thead>
+      <tbody>${(fd.settle_rows || []).map((r, i) => `<tr data-i="${i}"><td class="c">${i + 1}</td>${ceCell(r.name, "name")}${ceCell(r.unit, "unit", "c")}${ceCell(r.qty, "qty", "r")}${ceCell(r.price, "price", "r")}<td class="r amt"></td></tr>`).join("")}
+        <tr class="total"><td></td><td>结算合计</td><td></td><td></td><td></td><td class="r" id="fdTotal"></td></tr></tbody>
+    </table>
+    <p class="form-line">结算金额（小写）：¥<span id="fdTotalSmall"></span>元　（大写）：人民币<span id="fdTotalBig"></span></p>
+    <div class="form-h">四、收方结论</div>
+    <div class="form-text ce" contenteditable="true" spellcheck="false" data-f="conclusion">${esc(fd.conclusion || "")}</div>
+    <div class="form-h">五、签认栏</div>
+    <table class="word-table sig-table"><tr><td>建设单位：</td><td>监督单位：</td><td>施工单位：</td></tr>
+      <tr><td class="r">年　　月　　日</td><td class="r">年　　月　　日</td><td class="r">年　　月　　日</td></tr></table>`;
+  updateFormTotals("field");
+}
+function renderAcceptPage() {
+  const p = state.currentProject;
+  const ad = formDoc("acceptance", false);
+  const ci = p.contract_info || {};
+  const saved = !!ci.acceptance_doc;
+  let title = /^李渡街道/.test(p.name || "") ? p.name : "李渡街道" + (p.name || "");
+  if (!title.endsWith("工程")) title += "工程";
+  document.getElementById("acceptPage").innerHTML = `
+    <div class="form-state xs">${saved ? "已按本页修改内容保存（预算再变化不会自动改本单；需要时右键“按最新预算重新生成”）" : "当前内容按最新预算自动生成，填写验收工程量后即保存为本单内容"}</div>
+    <div class="wp-title form-title">${esc(title)}验收单</div>
+    <div class="form-meta">
+      <div>验收人员：<span class="ce inline" contenteditable="true" spellcheck="false" data-f="people">${esc(ad.people || "")}</span></div>
+      <div>施工单位：${esc(ci.contractor_name || "")}</div>
+      <div>验收时间：<span class="ce inline" contenteditable="true" spellcheck="false" data-f="time">${esc(ad.time || "")}</span></div>
+      <div>工程地点：${esc(p.location || "")}</div>
+    </div>
+    <table class="word-table" data-tbl="rows">
+      <thead><tr><th style="width:58px">序号</th><th>项目名称</th><th style="width:56px">单位</th><th style="width:92px">单价（元）</th><th style="width:96px">设计工程量</th><th style="width:96px">验收工程量</th><th style="width:110px">总价（元）</th></tr></thead>
+      <tbody>${(ad.rows || []).map((r, i) => `<tr data-i="${i}"><td class="c">${i + 1}</td>${ceCell(r.name, "name")}${ceCell(r.unit, "unit", "c")}${ceCell(r.price, "price", "r")}${ceCell(r.design_qty, "design_qty", "r")}${ceCell(r.accept_qty, "accept_qty", "r fill")}<td class="r amt"></td></tr>`).join("")}
+        <tr class="total"><td></td><td>合计</td><td></td><td></td><td></td><td></td><td class="r" id="adTotal"></td></tr></tbody>
+    </table>
+    <div class="form-h">验收意见</div>
+    <div class="form-text ce" contenteditable="true" spellcheck="false" data-f="opinion">${esc(ad.opinion || "")}</div>
+    <table class="word-table sig-table noborder"><tr><td>建设单位（签字）：</td><td>村（社区）（签字）：</td><td>施工单位（签字）：</td></tr>
+      <tr><td class="r">年　月　日</td><td class="r">年　月　日</td><td class="r">年　月　日</td></tr></table>`;
+  updateFormTotals("acceptance");
+}
+function updateFormTotals(kind) {
+  const doc = formDoc(kind, false);
+  if (kind === "field") {
+    let total = 0;
+    document.querySelectorAll('#fieldPage table[data-tbl="settle_rows"] tbody tr[data-i]').forEach((tr) => {
+      const r = doc.settle_rows[Number(tr.dataset.i)];
+      const q = numOf(r.qty), pr = numOf(r.price);
+      const amt = q != null && pr != null ? Math.round(q * pr * 100) / 100 : null;
+      if (amt != null) total += amt;
+      tr.querySelector(".amt").textContent = money2(amt);
+    });
+    total = Math.round(total * 100) / 100;
+    document.getElementById("fdTotal").textContent = money2(total);
+    document.getElementById("fdTotalSmall").textContent = money2(total);
+    document.getElementById("fdTotalBig").textContent = rmbUpper(total);
+  } else {
+    let total = 0, any = false;
+    document.querySelectorAll('#acceptPage table[data-tbl="rows"] tbody tr[data-i]').forEach((tr) => {
+      const r = doc.rows[Number(tr.dataset.i)];
+      const q = numOf(r.accept_qty), pr = numOf(r.price);
+      const amt = q != null && pr != null ? Math.round(q * pr * 100) / 100 : null;
+      if (amt != null) { total += amt; any = true; }
+      tr.querySelector(".amt").textContent = money2(amt);
+    });
+    document.getElementById("adTotal").textContent = any ? money2(Math.round(total * 100) / 100) : "";
+  }
+}
+function renderFormPages() {
+  if (!state.currentProject) return;
+  renderFieldPage();
+  renderAcceptPage();
+}
+function emptyFormRow(tbl) {
+  return tbl === "calc_rows" ? { part: "", item: "", formula: "", unit: "", qty: "", remark: "" }
+    : tbl === "settle_rows" ? { name: "", unit: "", qty: "", price: "" }
+    : { name: "", unit: "", price: "", design_qty: "", accept_qty: "" };
+}
+function saveFormSoon() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(() => saveCurrentProject(true), 800);
+}
+async function exportCompanion(kind) {
+  const p = state.currentProject;
+  if (!p) return;
+  p.contract_info = readContractInfo();
+  clearTimeout(state.saveTimer);
+  await saveCurrentProject(true);
+  const res = await api(`/api/projects/${p.id}/export/companion`, { method: "POST", body: JSON.stringify({ kind }) });
+  const fresh = await api(`/api/projects/${p.id}`);
+  p.snapshots = fresh.project.snapshots;
+  renderDocsView();
+  switchDocTab("companion");
+  showExportBanner("companionExportResult", res);
+  document.getElementById("companionExportResult").scrollIntoView({ block: "nearest" });
+}
+
 // ---------- Docs Preview & Export View ----------
 const CT_FIELDS = [
   ["ctContractor", "contractor_name"], ["ctAddress", "contractor_address"], ["ctLegal", "contractor_legal"],
@@ -1334,7 +1514,7 @@ function renderContractorPick() {
     list.map((c, i) => `<option value="${i}">${esc(c.contractor_name || "")}</option>`).join("");
 }
 function readContractInfo() {
-  const ci = {};
+  const ci = Object.assign({}, (state.currentProject && state.currentProject.contract_info) || {});
   CT_FIELDS.forEach(([elId, key]) => (ci[key] = document.getElementById(elId).value.trim()));
   return ci;
 }
@@ -1392,6 +1572,7 @@ function renderDocsView() {
   if (!ci.contract_days) document.getElementById("ctDays").value = (p.construction_org && p.construction_org.work_days) || "10";
   if (!ci.price_mode) document.getElementById("ctPriceMode").value = "暂定价";
   renderContractorPick();
+  renderFormPages();
 
   // Snapshots
   const snaps = p.snapshots || [];
@@ -2070,21 +2251,97 @@ function bindStaticEvents() {
 
   // Companion exports
   document.querySelectorAll("[data-export-companion]").forEach((btn) =>
-    btn.addEventListener("click", async () => {
-      const p = state.currentProject;
-      p.contract_info = readContractInfo();
-      clearTimeout(state.saveTimer);
-      await saveCurrentProject(true);
-      const res = await api(`/api/projects/${p.id}/export/companion`, {
-        method: "POST",
-        body: JSON.stringify({ kind: btn.dataset.exportCompanion }),
-      });
-      await openProject(p.id);
-      switchView("docs");
-      switchDocTab("companion");
-      showExportBanner("companionExportResult", res);
+    btn.addEventListener("click", () => exportCompanion(btn.dataset.exportCompanion))
+  );
+
+  // 收方单 / 验收单：切换、编辑、右键
+  document.querySelectorAll(".form-switch [data-form]").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".form-switch [data-form]").forEach((x) => x.classList.toggle("active", x === b));
+      document.getElementById("fieldPage").classList.toggle("hidden", b.dataset.form !== "field");
+      document.getElementById("acceptPage").classList.toggle("hidden", b.dataset.form !== "acceptance");
     })
   );
+  const formCanvas = document.getElementById("formCanvas");
+  formCanvas.addEventListener("input", (e) => {
+    const el = e.target.closest("[contenteditable]");
+    if (!el || !state.currentProject) return;
+    const kind = el.closest(".form-page").id === "fieldPage" ? "field" : "acceptance";
+    const doc = formDoc(kind, true);
+    if (el.dataset.f) doc[el.dataset.f] = el.innerText.replace(/\n+$/, "");
+    else {
+      const tbl = el.closest("table").dataset.tbl;
+      const row = doc[tbl][Number(el.closest("tr").dataset.i)];
+      row[el.dataset.k] = el.innerText.trim();
+    }
+    updateFormTotals(kind);
+    const st = el.closest(".form-page").querySelector(".form-state");
+    if (st) st.textContent = "已按本页修改内容保存（预算再变化不会自动改本单；需要时右键“按最新预算重新生成”）";
+    saveFormSoon();
+  });
+  formCanvas.addEventListener("keydown", (e) => {
+    const el = e.target.closest("td[contenteditable], span[contenteditable]");
+    if (el && e.key === "Enter") e.preventDefault(); // 表格单元格内不换行
+  });
+  formCanvas.addEventListener("paste", (e) => {
+    const el = e.target.closest("[contenteditable]");
+    if (!el) return;
+    e.preventDefault();
+    const t = (e.clipboardData || window.clipboardData).getData("text/plain");
+    document.execCommand("insertText", false, el.dataset.f ? t : t.replace(/\r?\n+/g, " "));
+  });
+  formCanvas.addEventListener("contextmenu", (e) => {
+    const page = e.target.closest(".form-page");
+    if (!page || !state.currentProject) return;
+    e.preventDefault();
+    const kind = page.id === "fieldPage" ? "field" : "acceptance";
+    const label = kind === "field" ? "现场收方记录单" : "工程验收单";
+    const exportKind = kind === "field" ? "field_measurement" : "acceptance";
+    const tr = e.target.closest("tbody tr[data-i]");
+    const tbl = tr && tr.closest("table").dataset.tbl;
+    const items = [];
+    if (tr) {
+      const i = Number(tr.dataset.i);
+      const edit = (fn) => () => { const d = formDoc(kind, true); fn(d[tbl]); renderFormPages(); saveFormSoon(); };
+      items.push(
+        { label: "在上方插入行", action: edit((rows) => rows.splice(i, 0, emptyFormRow(tbl))) },
+        { label: "在下方插入行", action: edit((rows) => rows.splice(i + 1, 0, emptyFormRow(tbl))) },
+        { label: "删除本行", danger: true, action: edit((rows) => rows.splice(i, 1)) },
+        "-"
+      );
+    } else {
+      const t = e.target.closest("table[data-tbl]");
+      if (t) items.push({ label: "在表格末尾添加一行", action: () => { const d = formDoc(kind, true); d[t.dataset.tbl].push(emptyFormRow(t.dataset.tbl)); renderFormPages(); saveFormSoon(); } }, "-");
+    }
+    if (kind === "field") {
+      items.push({ label: "结算工程量 = 计算表工程量（按项目名称对应）", action: () => {
+        const d = formDoc("field", true);
+        d.settle_rows.forEach((sr) => { const c = d.calc_rows.find((r) => r.item === sr.name); if (c) sr.qty = c.qty; });
+        renderFormPages(); saveFormSoon();
+      } });
+    } else {
+      items.push({ label: "验收工程量 = 设计工程量（全部填入）", action: () => {
+        const d = formDoc("acceptance", true);
+        d.rows.forEach((r) => { if (!r.accept_qty) r.accept_qty = r.design_qty; });
+        renderFormPages(); saveFormSoon();
+      } });
+    }
+    items.push(
+      { label: `按最新预算重新生成${label}`, action: () => {
+          if (!confirm(`将按当前预算清单重新生成${label}，本单已修改的内容会被替换。继续吗？`)) return;
+          const p = state.currentProject;
+          const ci = Object.assign({}, p.contract_info || {});
+          delete ci[FORM_KEY[kind]];
+          p.contract_info = ci;
+          renderFormPages(); saveFormSoon();
+        } },
+      "-",
+      { label: `导出${label} Word`, action: () => exportCompanion(exportKind) },
+      { label: "用 Word 打开最近导出的文件", disabled: !lastExportPath(exportKind), action: () => openExportFile(lastExportPath(exportKind)) },
+      { label: "打开导出文件夹", action: () => api("/api/open-folder", { method: "POST", body: "{}" }) }
+    );
+    showCtxMenu(e.clientX, e.clientY, items);
+  });
 
   document.getElementById("ctPick").addEventListener("change", (e) => {
     const c = contractorList()[Number(e.target.value)];

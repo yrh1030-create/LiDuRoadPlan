@@ -409,6 +409,15 @@
               <div id="snapshotHistoryList" class="snapshot-list"></div>
             </div>
           </div>
+          <div class="form-switch">
+            <button class="doc-tab active" data-form="field">现场收方记录单（可编辑）</button>
+            <button class="doc-tab" data-form="acceptance">工程验收单（可编辑）</button>
+            <span class="xs muted">直接点表格修改；<strong>右键</strong>可插入/删除行、按最新预算重新生成、导出 Word。改动自动保存，导出时按页面内容生成。</span>
+          </div>
+          <div class="word-canvas" id="formCanvas">
+            <div class="word-page form-page" id="fieldPage"></div>
+            <div class="word-page form-page hidden" id="acceptPage"></div>
+          </div>
         </div>
       </section>
 
