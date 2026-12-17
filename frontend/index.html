@@ -26,7 +26,7 @@
       </nav>
       <div class="topbar-right">
         <span class="save-badge" id="saveStatus">本地SQLite就绪</span>
-        <button class="btn btn-ghost btn-sm" id="btnAtlasQuick">查看TYS3-6图集</button>
+        <button class="btn btn-plain btn-sm" id="btnAtlasQuick">TYS3-6 图集</button>
       </div>
     </header>
 
@@ -37,7 +37,7 @@
         <div class="page-head">
           <div>
             <h1>整治项目管理</h1>
-            <p class="muted">上传现场照片 → 填施工尺寸 → 自动算工程量与概算 → 一键生成报告、横版预算清单、党工委议题及施工合同/收方单</p>
+            <p class="muted">上传照片、填写尺寸，自动算出工程量和概算，一键生成请示、党工委议题、合同、收方单和验收单。</p>
           </div>
           <div class="head-actions">
             <button class="btn btn-primary btn-lg" id="btnOpenNewProject">＋ 新建整治项目</button>
@@ -45,8 +45,8 @@
               导入旧方案（Word/PDF）
               <input type="file" id="importPlanInput" accept=".docx,.pdf" multiple hidden />
             </label>
-            <button class="btn btn-secondary" id="btnOpenMergedAgenda">多项目合并党工委议题</button>
-            <button class="btn btn-outline" id="btnQuickBackup">导出数据备份</button>
+            <button class="btn btn-plain" id="btnOpenMergedAgenda">多项目合并议题</button>
+            <button class="btn btn-plain" id="btnQuickBackup">备份数据</button>
           </div>
         </div>
         <div class="project-grid" id="projectListContainer"></div>
@@ -67,10 +67,10 @@
             <input type="number" step="0.01" id="projCapInput" class="meta-input sm" placeholder="控制价上限(元)" title="超过时仅提醒，不自动压价" />
           </div>
           <div class="wt-right">
-            <button class="btn btn-primary btn-sm" id="btnSaveProject">保存</button>
-            <button class="btn btn-secondary btn-sm" id="btnGoReport">生成报告</button>
+            <button class="btn btn-plain btn-sm" id="btnOpenExportFolder">导出文件夹</button>
+            <button class="btn btn-secondary btn-sm" id="btnSaveProject">保存</button>
             <button class="btn btn-secondary btn-sm" id="btnGoAgenda">党工委议题</button>
-            <button class="btn btn-outline btn-sm" id="btnOpenExportFolder">导出目录</button>
+            <button class="btn btn-primary btn-sm" id="btnGoReport">生成请示 / 报告</button>
           </div>
         </div>
 
@@ -267,9 +267,9 @@
       <!-- VIEW 3: REPORTS, PARTY AGENDA & COMPANION DOCS -->
       <section class="view" id="view-docs">
         <div class="docs-tabs">
-          <button class="doc-tab active" data-doctab="report">1. 整治方案报告 / 请示（3页标准版）</button>
-          <button class="doc-tab" data-doctab="agenda">2. 党工委会议议题审批表（原版模板）</button>
-          <button class="doc-tab" data-doctab="companion">3. 同源配套表单（合同 / 现场收方单 / 验收清单）</button>
+          <button class="doc-tab active" data-doctab="report">请示 / 报告</button>
+          <button class="doc-tab" data-doctab="agenda">党工委议题</button>
+          <button class="doc-tab" data-doctab="companion">合同 · 收方单 · 验收单</button>
         </div>
 
         <!-- DOC TAB 1: REPORT -->
@@ -281,14 +281,14 @@
                 <option value="简洁领导版">简洁领导版（默认）</option>
                 <option value="标准公文版">标准公文版</option>
               </select>
-              <button class="btn btn-outline btn-sm" id="btnResetReportText">重置为自动绑定正文</button>
-              <button class="btn btn-secondary btn-sm" id="btnAiPolishReport">DeepSeek 润色公文文字</button>
+              <button class="btn btn-outline btn-sm" id="btnResetReportText">按最新数据重写正文</button>
+              <button class="btn btn-secondary btn-sm" id="btnAiPolishReport">AI 润色</button>
             </div>
             <div class="btn-row">
               <label class="chk-inline xs">
-                <input type="checkbox" id="chkExportReportPdf" /> 同时导出 PDF（调用本机 Word）
+                <input type="checkbox" id="chkExportReportPdf" /> 同时导出 PDF
               </label>
-              <button class="btn btn-primary" id="btnDoExportReport">一键导出 Word 报告 + 横版预算清单</button>
+              <button class="btn btn-primary" id="btnDoExportReport">导出 Word</button>
             </div>
           </div>
           <div id="reportExportResult" class="export-result hidden"></div>
@@ -320,9 +320,9 @@
         <div class="doc-pane" id="docpane-agenda">
           <div class="doc-toolbar">
             <div class="btn-row">
-              <button class="btn btn-outline btn-sm" id="btnSyncAgendaFromProject">同步最新项目数据</button>
-              <button class="btn btn-secondary btn-sm" id="btnAiDraftAgenda">DeepSeek 润色议题文字</button>
-              <button class="btn btn-outline btn-sm" id="btnOpenMergedAgenda2">切换多项目合并上会</button>
+              <button class="btn btn-outline btn-sm" id="btnSyncAgendaFromProject">同步最新数据</button>
+              <button class="btn btn-secondary btn-sm" id="btnAiDraftAgenda">AI 润色</button>
+              <button class="btn btn-outline btn-sm" id="btnOpenMergedAgenda2">多项目合并上会</button>
             </div>
             <div class="btn-row">
               <label class="chk-inline xs">
@@ -410,9 +410,9 @@
             </div>
           </div>
           <div class="form-switch">
-            <button class="doc-tab active" data-form="field">现场收方记录单（可编辑）</button>
-            <button class="doc-tab" data-form="acceptance">工程验收单（可编辑）</button>
-            <span class="xs muted">直接点表格修改；<strong>右键</strong>可插入/删除行、按最新预算重新生成、导出 Word。改动自动保存，导出时按页面内容生成。</span>
+            <div class="segmented"><button class="form-tab active" data-form="field">现场收方记录单</button>
+            <button class="form-tab" data-form="acceptance">工程验收单</button></div>
+            <span class="hint-text">点表格即可修改，右键插入/删除行或导出 Word，改动自动保存</span>
           </div>
           <div class="word-canvas" id="formCanvas">
             <div class="word-page form-page" id="fieldPage"></div>

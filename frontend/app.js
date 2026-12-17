@@ -1392,12 +1392,12 @@ function renderFieldPage() {
     <div class="sketch-box">（现场测量示意图，可手绘或粘贴照片）</div>
     <div class="form-h">二、工程量计算表</div>
     <table class="word-table" data-tbl="calc_rows">
-      <thead><tr><th style="width:58px">序号</th><th style="width:80px">部位</th><th>计算项目</th><th style="width:150px">计算式</th><th style="width:56px">单位</th><th style="width:80px">工程量</th><th style="width:96px">备注</th></tr></thead>
+      <thead><tr><th style="width:50px">序号</th><th style="width:70px">部位</th><th>计算项目</th><th style="width:140px">计算式</th><th style="width:48px">单位</th><th style="width:74px">工程量</th><th style="width:84px">备注</th></tr></thead>
       <tbody>${(fd.calc_rows || []).map((r, i) => `<tr data-i="${i}"><td class="c">${i + 1}</td>${ceCell(r.part, "part", "c")}${ceCell(r.item, "item")}${ceCell(r.formula, "formula")}${ceCell(r.unit, "unit", "c")}${ceCell(r.qty, "qty", "r")}${ceCell(r.remark, "remark")}</tr>`).join("")}</tbody>
     </table>
     <div class="form-h">三、结算价格</div>
     <table class="word-table" data-tbl="settle_rows">
-      <thead><tr><th style="width:58px">序号</th><th>工程项目</th><th style="width:56px">单位</th><th style="width:96px">结算工程量</th><th style="width:96px">单价（元）</th><th style="width:116px">金额（元）</th></tr></thead>
+      <thead><tr><th style="width:50px">序号</th><th>工程项目</th><th style="width:48px">单位</th><th style="width:96px">结算工程量</th><th style="width:96px">单价（元）</th><th style="width:116px">金额（元）</th></tr></thead>
       <tbody>${(fd.settle_rows || []).map((r, i) => `<tr data-i="${i}"><td class="c">${i + 1}</td>${ceCell(r.name, "name")}${ceCell(r.unit, "unit", "c")}${ceCell(r.qty, "qty", "r")}${ceCell(r.price, "price", "r")}<td class="r amt"></td></tr>`).join("")}
         <tr class="total"><td></td><td>结算合计</td><td></td><td></td><td></td><td class="r" id="fdTotal"></td></tr></tbody>
     </table>
@@ -1426,7 +1426,7 @@ function renderAcceptPage() {
       <div>工程地点：${esc(p.location || "")}</div>
     </div>
     <table class="word-table" data-tbl="rows">
-      <thead><tr><th style="width:58px">序号</th><th>项目名称</th><th style="width:56px">单位</th><th style="width:92px">单价（元）</th><th style="width:96px">设计工程量</th><th style="width:96px">验收工程量</th><th style="width:110px">总价（元）</th></tr></thead>
+      <thead><tr><th style="width:50px">序号</th><th>项目名称</th><th style="width:48px">单位</th><th style="width:82px">单价（元）</th><th style="width:84px">设计工程量</th><th style="width:84px">验收工程量</th><th style="width:96px">总价（元）</th></tr></thead>
       <tbody>${(ad.rows || []).map((r, i) => `<tr data-i="${i}"><td class="c">${i + 1}</td>${ceCell(r.name, "name")}${ceCell(r.unit, "unit", "c")}${ceCell(r.price, "price", "r")}${ceCell(r.design_qty, "design_qty", "r")}${ceCell(r.accept_qty, "accept_qty", "r fill")}<td class="r amt"></td></tr>`).join("")}
         <tr class="total"><td></td><td>合计</td><td></td><td></td><td></td><td></td><td class="r" id="adTotal"></td></tr></tbody>
     </table>
@@ -2056,7 +2056,7 @@ function bindStaticEvents() {
   bindFee("feeLumpAmount", (fc, el) => (fc.lump_override_amount = el.value));
 
   // Docs sub-tabs
-  document.querySelectorAll(".doc-tab").forEach((t) =>
+  document.querySelectorAll(".doc-tab[data-doctab]").forEach((t) =>
     t.addEventListener("click", () => switchDocTab(t.dataset.doctab))
   );
 
@@ -2616,7 +2616,7 @@ function bindStaticEvents() {
 }
 
 function switchDocTab(name) {
-  document.querySelectorAll(".doc-tab").forEach((t) => t.classList.toggle("active", t.dataset.doctab === name));
+  document.querySelectorAll(".doc-tab[data-doctab]").forEach((t) => t.classList.toggle("active", t.dataset.doctab === name));
   document.querySelectorAll(".doc-pane").forEach((p) => p.classList.toggle("active", p.id === `docpane-${name}`));
 }
 
