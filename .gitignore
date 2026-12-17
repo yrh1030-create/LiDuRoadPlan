@@ -1,0 +1,36 @@
+# 运行数据 / 私密资料（不上传）
+data/
+*.db
+*.db-wal
+*.db-shm
+exports/
+backups/
+photos/
+thumbs/
+logs/
+*.log
+.instance.json
+.webview/
+.desktop_window_profile/
+
+# 构建产物与安装包
+build/
+dist/
+installer_output/
+*.exe
+*.spec
+
+# 含真实单位/人员信息的资料与模板（只保存在本机）
+docs/
+assets/templates/contract_template.docx
+assets/templates/field_measurement_template.docx
+整治方案*/
+*.rar
+
+# Python / 编辑器
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
+.claude/

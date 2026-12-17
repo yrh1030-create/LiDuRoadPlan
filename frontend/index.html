@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>李渡街道农村公路整治方案智能编制系统 V2.1</title>
+  <link rel="icon" type="image/png" href="/app_icon.png" />
+  <link rel="stylesheet" href="/styles.css?v=2.1" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Desktop App Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-badge" src="/app_icon.png" alt="路" />
+        <div>
+          <div class="brand-title">李渡街道农村公路整治方案智能编制系统</div>
+          <div class="brand-sub">LiDu RoadPlan V2.1 · 开发者 misslsf</div>
+        </div>
+      </div>
+      <nav class="nav-tabs" id="mainNav">
+        <button class="nav-btn active" data-view="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>项目列表</button>
+        <button class="nav-btn" data-view="workspace" id="navWorkspace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="18" x2="12" y2="18"/></svg>工程与预算</button>
+        <button class="nav-btn" data-view="docs" id="navDocs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>报告与议题</button>
+        <button class="nav-btn" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>价格库与设置</button>
+      </nav>
+      <div class="topbar-right">
+        <span class="save-badge" id="saveStatus">本地SQLite就绪</span>
+        <button class="btn btn-ghost btn-sm" id="btnAtlasQuick">查看TYS3-6图集</button>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="main-container">
+      <!-- VIEW 1: PROJECT LIST -->
+      <section class="view active" id="view-projects">
+        <div class="page-head">
+          <div>
+            <h1>整治项目管理</h1>
+            <p class="muted">上传现场照片 → 填施工尺寸 → 自动算工程量与概算 → 一键生成报告、横版预算清单、党工委议题及施工合同/收方单</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-primary btn-lg" id="btnOpenNewProject">＋ 新建整治项目</button>
+            <label class="btn btn-secondary upload-label" title="把以前编好的方案/请示/报告（Word 或 PDF）自动转换成项目；导入施工合同可自动记住施工单位信息">
+              导入旧方案（Word/PDF）
+              <input type="file" id="importPlanInput" accept=".docx,.pdf" multiple hidden />
+            </label>
+            <button class="btn btn-secondary" id="btnOpenMergedAgenda">多项目合并党工委议题</button>
+            <button class="btn btn-outline" id="btnQuickBackup">导出数据备份</button>
+          </div>
+        </div>
+        <div class="project-grid" id="projectListContainer"></div>
+      </section>
+
+      <!-- VIEW 2: 3-COLUMN WORKSPACE -->
+      <section class="view" id="view-workspace">
+        <div class="workspace-toolbar" id="workspaceToolbar">
+          <div class="wt-left">
+            <input type="text" id="projNameInput" class="title-input" placeholder="输入项目名称（如：百荣路鱼塘处路面及挡墙整治）" />
+            <input type="text" id="projLocationInput" class="meta-input" placeholder="整治位置/村社路段" />
+            <select id="projDocType" class="meta-select" title="公文文种">
+              <option value="请示">请示</option>
+              <option value="报告">报告</option>
+            </select>
+            <select id="projFunding" class="meta-select" title="资金来源"></select>
+            <input type="text" id="projDateInput" class="meta-input sm" placeholder="落款日期" />
+            <input type="number" step="0.01" id="projCapInput" class="meta-input sm" placeholder="控制价上限(元)" title="超过时仅提醒，不自动压价" />
+          </div>
+          <div class="wt-right">
+            <button class="btn btn-primary btn-sm" id="btnSaveProject">保存</button>
+            <button class="btn btn-secondary btn-sm" id="btnGoReport">生成报告</button>
+            <button class="btn btn-secondary btn-sm" id="btnGoAgenda">党工委议题</button>
+            <button class="btn btn-outline btn-sm" id="btnOpenExportFolder">导出目录</button>
+          </div>
+        </div>
+
+        <div id="agendaStaleBanner" class="alert-banner warning hidden">
+          <span>⚠️ 项目工程量或概算金额已发生变化，原已生成的《党工委议题审批表》内容已过期，请前往【报告与议题】重新同步数据！</span>
+          <button class="btn btn-sm btn-warning" id="btnJumpSyncAgenda">立即同步议题</button>
+        </div>
+
+        <div class="workspace-grid">
+          <!-- LEFT COLUMN: PHOTOS & DEEPSEEK AI -->
+          <div class="col-panel col-left">
+            <div class="panel-header">
+              <h2>现场照片与病害描述</h2>
+              <label class="btn btn-primary btn-xs upload-label">
+                ＋ 添加照片
+                <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/webp" multiple hidden />
+              </label>
+            </div>
+            <div class="dropzone" id="photoDropzone">
+              拖拽 JPG / PNG / WebP 现场照片到此处，或点击右上角【添加照片】<br />
+              <span class="xs muted">原图本地保留；软件绝不从照片估算尺寸</span>
+            </div>
+            <div class="photo-list" id="photoList"></div>
+
+            <div class="ai-box">
+              <div class="ai-box-head">
+                <strong>DeepSeek 辅助识别</strong>
+                <button class="btn btn-secondary btn-xs" id="btnAnalyzePhotos">识别勾选照片病害</button>
+              </div>
+              <div id="aiPhotoDraftBox" class="ai-draft hidden"></div>
+            </div>
+
+            <div class="form-card compact">
+              <label class="field-label">现场病害现状描述（写入报告与议题，可手工编辑）</label>
+              <textarea id="projProblemDesc" rows="4" placeholder="例如：该路段外侧路肩坍塌，路面出现纵横向裂缝，存在严重安全隐患..."></textarea>
+            </div>
+
+            <div class="form-card compact">
+              <div class="card-subhead">
+                <label class="field-label">施工组织与通车条件</label>
+                <button class="btn-link" id="btnInsertSnippet">插入常用措辞</button>
+              </div>
+              <div class="mini-grid-2">
+                <div>
+                  <span class="xs muted">交通组织</span>
+                  <select id="orgTrafficMode">
+                    <option value="全封闭施工">全封闭施工</option>
+                    <option value="半幅封闭施工">半幅封闭施工</option>
+                    <option value="限时通行管理">限时通行管理</option>
+                  </select>
+                </div>
+                <div class="mini-grid-2">
+                  <div>
+                    <span class="xs muted">施工(天)</span>
+                    <input type="text" id="orgWorkDays" placeholder="如3" />
+                  </div>
+                  <div>
+                    <span class="xs muted">养护(天)</span>
+                    <input type="text" id="orgCuringDays" placeholder="如5" />
+                  </div>
+                </div>
+              </div>
+              <input type="text" id="orgDetour" class="mt-6" placeholder="绕行路线（选填，如：经云星绕行茶四路）" />
+              <textarea id="orgOpenCond" class="mt-6" rows="2" placeholder="开放交通条件说明..."></textarea>
+            </div>
+          </div>
+
+          <!-- MIDDLE COLUMN: MEASURES & INTERACTIVE BUDGET TABLE -->
+          <div class="col-panel col-middle">
+            <div class="panel-header">
+              <h2>工程措施与施工尺寸</h2>
+              <div class="measure-add-bar">
+                <button class="btn btn-outline btn-xs" data-add-measure="concrete_pavement">＋水泥路面</button>
+                <button class="btn btn-outline btn-xs" data-add-measure="asphalt_pavement">＋沥青/水稳</button>
+                <button class="btn btn-outline btn-xs" data-add-measure="retaining_wall">＋挡墙(TYS3-6)</button>
+                <button class="btn btn-outline btn-xs" data-add-measure="guardrail">＋护栏</button>
+                <button class="btn btn-outline btn-xs" data-add-measure="culvert_well">＋管涵/沉砂井</button>
+                <button class="btn btn-outline btn-xs" data-add-measure="side_ditch">＋边沟/排水沟</button>
+                <button class="btn btn-outline btn-xs" data-add-measure="emergency_slope">＋应急排危</button>
+                <button class="btn btn-outline btn-xs" data-add-measure="std_items">＋常用清单项（标准库）</button>
+              </div>
+            </div>
+
+            <div id="calcWarnings" class="alert-stack"></div>
+            <div id="measuresContainer" class="measures-stack"></div>
+
+            <!-- Interactive Budget List -->
+            <div class="budget-section">
+              <div class="panel-header">
+                <div>
+                  <h2>实时预算清单（勾选 / 改量 / 改价即时联动）</h2>
+                  <span class="xs muted">取消勾选后将从总价、清单及报告正文中同步移除；手动改单价自动加锁保护</span>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-outline btn-xs" id="btnAddCustomCost">＋ 新增费用项</button>
+                  <button class="btn btn-outline btn-xs" id="btnSaveBudgetTpl">存为模板</button>
+                  <button class="btn btn-outline btn-xs" id="btnApplyBudgetTpl">套用模板</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="budget-table">
+                  <thead>
+                    <tr>
+                      <th style="width:34px">选</th>
+                      <th style="width:34px">序</th>
+                      <th style="min-width:180px">工程项目名称</th>
+                      <th style="width:54px">单位</th>
+                      <th style="width:96px">工程量</th>
+                      <th style="width:100px">综合单价(元)</th>
+                      <th style="width:100px" class="num">金额(元)</th>
+                      <th style="width:104px">备注</th>
+                      <th style="width:32px"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="budgetTableBody"></tbody>
+                </table>
+              </div>
+
+              <!-- Fee & Tax Controls -->
+              <div class="fee-controls">
+                <div class="fee-row">
+                  <label class="chk-inline">
+                    <input type="checkbox" id="feeOrgEnabled" />
+                    <input type="text" id="feeOrgName" class="inline-name" value="安全文明施工费及施工组织费" />
+                  </label>
+                  <div class="fee-inputs">
+                    <select id="feeOrgMode">
+                      <option value="rate">按实体费率(%)</option>
+                      <option value="fixed">固定金额(元)</option>
+                    </select>
+                    <input type="number" step="0.1" id="feeOrgRate" class="num-sm" value="3" />
+                    <span class="fee-amt" id="feeOrgAmount">¥0.00</span>
+                  </div>
+                </div>
+                <div class="fee-row">
+                  <label class="chk-inline">
+                    <input type="checkbox" id="feeTaxEnabled" />
+                    <span>税金</span>
+                  </label>
+                  <div class="fee-inputs">
+                    <select id="feeTaxBase">
+                      <option value="direct_plus_org">基数：实体+组织费</option>
+                      <option value="direct_only">基数：仅实体工程费</option>
+                    </select>
+                    <input type="number" step="0.1" id="feeTaxRate" class="num-sm" value="3" />
+                    <span class="xs muted">%</span>
+                    <span class="fee-amt" id="feeTaxAmount">¥0.00</span>
+                  </div>
+                </div>
+                <div class="fee-row">
+                  <label class="chk-inline">
+                    <input type="checkbox" id="feeLumpEnabled" />
+                    <span>采用协商小额包干价控制（元）</span>
+                  </label>
+                  <div class="fee-inputs">
+                    <input type="number" step="0.01" id="feeLumpAmount" class="num-md" placeholder="如5000" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: REAL-TIME SUMMARY & TRACE -->
+          <div class="col-panel col-right">
+            <div class="summary-hero">
+              <div class="summary-label">实时工程概算总计</div>
+              <div class="summary-amount" id="summaryGrandTotal">¥0.00</div>
+              <div class="summary-cn" id="summaryRmbUpper">人民币零元整</div>
+              <div class="summary-wan" id="summaryWan">约 0.00 万元</div>
+            </div>
+
+            <div id="capAlertBox" class="alert-banner danger hidden"></div>
+            <div id="structuralAlertBox" class="alert-stack"></div>
+
+            <div class="summary-card">
+              <div class="summary-card-title">分项费用构成</div>
+              <div id="categoryBreakdown" class="breakdown-list"></div>
+            </div>
+
+            <div class="summary-card">
+              <div class="summary-card-title">工程量算式明细（可追溯）</div>
+              <div id="formulaTraceList" class="formula-list"></div>
+            </div>
+
+            <div class="summary-actions">
+              <button class="btn btn-primary btn-block" id="btnRightExportReport">预览并导出整治报告 + 横版清单</button>
+              <button class="btn btn-secondary btn-block" id="btnRightExportAgenda">同步生成党工委议题审批表</button>
+              <button class="btn btn-outline btn-block" id="btnRightExportCompanion">导出施工合同 / 收方单 / 验收单</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: REPORTS, PARTY AGENDA & COMPANION DOCS -->
+      <section class="view" id="view-docs">
+        <div class="docs-tabs">
+          <button class="doc-tab active" data-doctab="report">1. 整治方案报告 / 请示（3页标准版）</button>
+          <button class="doc-tab" data-doctab="agenda">2. 党工委会议议题审批表（原版模板）</button>
+          <button class="doc-tab" data-doctab="companion">3. 同源配套表单（合同 / 现场收方单 / 验收清单）</button>
+        </div>
+
+        <!-- DOC TAB 1: REPORT -->
+        <div class="doc-pane active" id="docpane-report">
+          <div class="doc-toolbar">
+            <div class="btn-row">
+              <label class="xs muted">正文文风：</label>
+              <select id="docStyleSelect" class="meta-select">
+                <option value="简洁领导版">简洁领导版（默认）</option>
+                <option value="标准公文版">标准公文版</option>
+              </select>
+              <button class="btn btn-outline btn-sm" id="btnResetReportText">重置为自动绑定正文</button>
+              <button class="btn btn-secondary btn-sm" id="btnAiPolishReport">DeepSeek 润色公文文字</button>
+            </div>
+            <div class="btn-row">
+              <label class="chk-inline xs">
+                <input type="checkbox" id="chkExportReportPdf" /> 同时导出 PDF（调用本机 Word）
+              </label>
+              <button class="btn btn-primary" id="btnDoExportReport">一键导出 Word 报告 + 横版预算清单</button>
+            </div>
+          </div>
+          <div id="reportExportResult" class="export-result hidden"></div>
+
+          <div id="reportStaleBanner" class="alert-banner warning hidden"></div>
+          <textarea id="reportBodyEditor" class="hidden"></textarea>
+          <div class="word-canvas" id="wordCanvas">
+            <div class="word-hint xs muted">Word 排版预览：正文可直接点击修改；在页面上点<strong>右键</strong>可插入/删除段落、刷新正文、导出 Word。</div>
+            <div class="word-page" id="wordPage1">
+              <div class="wp-unit" id="prevUnitName"></div>
+              <div class="wp-title" id="prevReportTitle"></div>
+              <div class="wp-recipient"><span id="prevRecipient" contenteditable="true" spellcheck="false"></span></div>
+              <div class="wp-body" id="wpBody"></div>
+              <div class="wp-closing" id="prevClosing"></div>
+            </div>
+            <div class="word-page" id="wordPage2">
+              <div class="wp-att-title">附件1</div>
+              <div class="wp-att-sub">现场照片</div>
+              <div class="preview-photos" id="prevPhotoGrid"></div>
+            </div>
+            <div class="word-page landscape" id="wordPage3">
+              <div class="wp-att-title">附件2</div>
+              <div class="preview-budget-wrap" id="prevBudgetTable"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DOC TAB 2: PARTY COMMITTEE AGENDA -->
+        <div class="doc-pane" id="docpane-agenda">
+          <div class="doc-toolbar">
+            <div class="btn-row">
+              <button class="btn btn-outline btn-sm" id="btnSyncAgendaFromProject">同步最新项目数据</button>
+              <button class="btn btn-secondary btn-sm" id="btnAiDraftAgenda">DeepSeek 润色议题文字</button>
+              <button class="btn btn-outline btn-sm" id="btnOpenMergedAgenda2">切换多项目合并上会</button>
+            </div>
+            <div class="btn-row">
+              <label class="chk-inline xs">
+                <input type="checkbox" id="chkExportAgendaPdf" /> 同时导出 PDF
+              </label>
+              <button class="btn btn-primary" id="btnDoExportAgenda">导出原版《党工委议题审批表》Word</button>
+            </div>
+          </div>
+          <div id="agendaExportResult" class="export-result hidden"></div>
+          <div class="agenda-paper">
+            <h2 class="agenda-title">涪陵区李渡街道党工委议题审批表</h2>
+            <table class="agenda-form-table">
+              <tr>
+                <th>议题题目</th>
+                <td colspan="5"><input type="text" id="agTitle" /></td>
+              </tr>
+              <tr>
+                <th>提请单位</th>
+                <td><input type="text" id="agDept" /></td>
+                <th>提请人员</th>
+                <td><input type="text" id="agProposer" /></td>
+                <th>提请时间</th>
+                <td><input type="text" id="agDate" placeholder="2026.12.08" /></td>
+              </tr>
+              <tr>
+                <th>议题主要内容</th>
+                <td colspan="5">
+                  <label class="ag-sub">一、背景及过程</label>
+                  <textarea id="agBg" rows="3"></textarea>
+                  <label class="ag-sub">二、基本情况</label>
+                  <textarea id="agBasics" rows="4"></textarea>
+                  <label class="ag-sub">建议</label>
+                  <textarea id="agSuggestion" rows="3"></textarea>
+                </td>
+              </tr>
+              <tr class="locked-row">
+                <th rowspan="3">审批意见</th>
+                <td colspan="5">部门负责人意见：<span class="muted">（导出时严格保留原模板空白待签，不生成签名或已审批结论）</span></td>
+              </tr>
+              <tr class="locked-row">
+                <td colspan="5">分管领导意见：<span class="muted">（留空）</span></td>
+              </tr>
+              <tr class="locked-row">
+                <td colspan="5">主要领导意见：（是否酝酿充分同意上会）<span class="muted">（留空）</span></td>
+              </tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- DOC TAB 3: COMPANION DOCS & SNAPSHOTS -->
+        <div class="doc-pane" id="docpane-companion">
+          <div class="companion-grid">
+            <div class="card">
+              <h3>施工合同 / 验收单信息</h3>
+              <p class="xs muted">格式参照街道已签订的施工合同和验收单。发包人名称、地址、电话在【价格库与设置 → 默认办文单位】中修改。</p>
+              <div class="ct-pick-row">
+                <select id="ctPick"><option value="">— 选择常用施工单位（自动填入地址、电话、账户） —</option></select>
+                <button class="btn btn-outline btn-sm" id="btnSaveContractor">保存为常用施工单位</button>
+              </div>
+              <div class="form-grid-2">
+                <div><label class="field-label">施工单位（乙方）</label><input type="text" id="ctContractor" placeholder="如：重庆XX建筑工程有限公司" /></div>
+                <div><label class="field-label">乙方地址</label><input type="text" id="ctAddress" placeholder="营业执照上的住所/地址" /></div>
+                <div><label class="field-label">法定代表人/委托代理人</label><input type="text" id="ctLegal" /></div>
+                <div><label class="field-label">联系电话</label><input type="text" id="ctPhone" /></div>
+                <div><label class="field-label">统一社会信用代码</label><input type="text" id="ctCredit" /></div>
+                <div><label class="field-label">开户银行</label><input type="text" id="ctBank" /></div>
+                <div><label class="field-label">银行账号</label><input type="text" id="ctAccount" /></div>
+                <div><label class="field-label">合同工期（日历天）</label><input type="text" id="ctDays" placeholder="如 10" /></div>
+                <div><label class="field-label">合同价方式</label>
+                  <select id="ctPriceMode"><option value="暂定价">暂定价（按实际收方结算）</option><option value="包干价">包干价（一次性结算）</option></select></div>
+                <div><label class="field-label">验收后付款（工作日内）</label><input type="text" id="ctPayDays" placeholder="5" /></div>
+              </div>
+              <div class="mt-6"><label class="field-label">建设内容（留空则按预算清单自动生成）</label>
+                <textarea id="ctContent" rows="3" placeholder="如：安装D1000钢筋混凝土圆管涵8m、护栏拆除恢复24米……"></textarea></div>
+              <div class="companion-actions">
+                <button class="btn btn-primary" data-export-companion="contract">导出《施工合同协议书》</button>
+                <button class="btn btn-secondary" data-export-companion="field_measurement">导出《现场收方记录单》</button>
+                <button class="btn btn-outline" data-export-companion="acceptance">导出《工程验收单》</button>
+              </div>
+              <div id="companionExportResult" class="export-result hidden"></div>
+            </div>
+            <div class="card">
+              <h3>本项目历史导出记录（文档快照）</h3>
+              <div id="snapshotHistoryList" class="snapshot-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: PRICE LIBRARY & SETTINGS -->
+      <section class="view" id="view-settings">
+        <div class="settings-grid">
+          <!-- Price Library -->
+          <div class="card span-2">
+            <div class="panel-header">
+              <div>
+                <h2>农村公路标准综合单价库 & 重庆材料信息价</h2>
+                <p class="xs muted">严格区分【施工综合单价】与【材料信息价】；下载/导入信息价只更新材料价，且需先预览确认；项目里手动改过的单价不受影响。</p>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-secondary btn-sm" id="btnRefreshPublicPrices">⬇ 下载最新重庆信息价</button>
+                <label class="btn btn-outline btn-sm upload-label" title="在浏览器中从重庆工程造价信息网下载信息价 PDF/Excel 后导入">
+                  导入信息价文件（PDF/Excel）
+                  <input type="file" id="priceFileInput" accept=".pdf,.xlsx,.xls" hidden />
+                </label>
+                <button class="btn btn-primary btn-sm" id="btnAddPriceRow">＋ 新增价格项</button>
+              </div>
+            </div>
+            <div class="price-filter-bar">
+              <input type="text" id="priceSearch" placeholder="搜索编码 / 名称 / 类别，如：边沟、管涵、C25、护栏" />
+              <select id="priceTypeFilter">
+                <option value="">全部价格</option>
+                <option value="comprehensive">仅施工综合单价</option>
+                <option value="material_info">仅材料信息价</option>
+              </select>
+              <select id="priceCatFilter"><option value="">全部类别</option></select>
+              <span class="xs muted" id="priceCount"></span>
+            </div>
+            <div id="priceRefreshBanner" class="export-result hidden"></div>
+            <div class="table-wrap">
+              <table class="price-table">
+                <thead>
+                  <tr>
+                    <th style="width:68px">编码</th>
+                    <th style="width:100px">价格性质</th>
+                    <th style="width:90px">类别</th>
+                    <th>项目 / 材料名称</th>
+                    <th style="width:74px">单位</th>
+                    <th style="width:100px" class="num">参考价(元)</th>
+                    <th style="width:100px">价期</th>
+                    <th>来源与规格说明</th>
+                    <th style="width:118px">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="priceLibraryBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- DeepSeek API Settings -->
+          <div class="card">
+            <h2>DeepSeek API 设置</h2>
+            <p class="xs muted">API Key 使用 Windows 系统 DPAPI 加密存储，不写入明文数据库、日志或 Word；离线或未配置时本地计算和出文 100% 正常可用。</p>
+            <div class="form-stack">
+              <div>
+                <label class="field-label">DeepSeek API Key <span id="apiKeyMaskBadge" class="tag"></span></label>
+                <input type="password" id="setApiKey" placeholder="输入新的 API Key（留空表示不修改已保存 Key）" />
+              </div>
+              <div>
+                <label class="field-label">Base URL</label>
+                <input type="text" id="setBaseUrl" value="https://api.deepseek.com" />
+              </div>
+              <div>
+                <label class="field-label">模型名称（默认 deepseek-flash）</label>
+                <input type="text" id="setModel" value="deepseek-flash" />
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="btnSaveSettings">保存设置</button>
+                <button class="btn btn-secondary" id="btnTestDeepSeek">测试连接并检查模型</button>
+              </div>
+              <div id="deepseekTestResult" class="export-result hidden"></div>
+            </div>
+          </div>
+
+          <!-- Price download settings -->
+          <div class="card">
+            <h2>信息价自动下载设置</h2>
+            <p class="xs muted">软件依次尝试以下地址（一行一个，可填写网站栏目页，也可直接填写信息价附件下载地址），自动找到最新一期信息价附件并识别材料价。网站无法访问时，请在浏览器中手动下载后用【导入信息价文件】。</p>
+            <div class="form-stack">
+              <div>
+                <label class="field-label">信息价来源地址</label>
+                <textarea id="setPriceSources" rows="4"></textarea>
+              </div>
+              <div>
+                <label class="field-label">取价口径</label>
+                <select id="setPriceTax">
+                  <option value="1">含税价（简易计税，按3%计税的方案常用）</option>
+                  <option value="0">除税价（一般计税）</option>
+                </select>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="btnSavePriceSources">保存下载设置</button>
+                <button class="btn btn-outline" id="btnResetPriceSources">恢复默认地址</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- About -->
+          <div class="card about-card">
+            <h2>关于本软件</h2>
+            <div class="about-row"><img src="/app_icon.png" alt="" class="about-icon" />
+              <div>
+                <div class="about-title">李渡街道农村公路整治方案智能编制系统</div>
+                <div class="muted">版本 <strong id="aboutVersion">2.0.0</strong> · 开发者 <strong id="aboutDeveloper">misslsf</strong></div>
+                <div class="xs muted" id="aboutDataDir"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Office Defaults & Backup -->
+          <div class="card">
+            <h2>默认办文单位与本地数据备份</h2>
+            <div class="form-stack">
+              <div><label class="field-label">默认行政区</label><input type="text" id="setDistrict" /></div>
+              <div><label class="field-label">默认发文/实施单位</label><input type="text" id="setDeptName" /></div>
+              <div><label class="field-label">默认收文对象</label><input type="text" id="setRecipient" /></div>
+              <div><label class="field-label">默认党工委议题提请人</label><input type="text" id="setProposer" /></div>
+              <div><label class="field-label">合同发包人（甲方）名称</label><input type="text" id="setOwnerName" /></div>
+              <div class="form-grid-2">
+                <div><label class="field-label">甲方地址</label><input type="text" id="setOwnerAddress" /></div>
+                <div><label class="field-label">甲方电话</label><input type="text" id="setOwnerPhone" /></div>
+              </div>
+              <div><label class="field-label">自定义资金来源（一行一个，会出现在资金来源下拉中）</label><textarea id="setCustomFunding" rows="3" placeholder="如：2026年中央自然灾害应急资金"></textarea></div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="btnSaveDefaults">保存办文默认值</button>
+                <button class="btn btn-outline" id="btnBackupZip">一键备份 ZIP</button>
+                <label class="btn btn-outline upload-label">
+                  恢复备份 ZIP
+                  <input type="file" id="restoreZipInput" accept=".zip" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 右键菜单 -->
+  <div class="ctx-menu hidden" id="ctxMenu"></div>
+
+  <!-- MODAL: IMPORT RESULT -->
+  <div class="modal-backdrop hidden" id="modalImportResult">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>导入旧方案结果</h3>
+        <button class="modal-close" data-close-modal="modalImportResult">×</button>
+      </div>
+      <div class="modal-body"><div id="importResultBody"></div></div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close-modal="modalImportResult">关闭</button>
+        <button class="btn btn-primary hidden" id="btnOpenImported">打开导入的项目</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW PROJECT -->
+  <div class="modal-backdrop hidden" id="modalNewProject">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>新建农村公路整治项目</h3>
+        <button class="modal-close" data-close-modal="modalNewProject">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-stack">
+          <div>
+            <label class="field-label">项目名称 *</label>
+            <input type="text" id="newProjName" placeholder="例如：百荣路鱼塘处路面及挡墙整治" />
+          </div>
+          <div class="form-grid-2">
+            <div><label class="field-label">所在位置 / 路线</label><input type="text" id="newProjLocation" placeholder="例如：百荣路鱼塘临水侧" /></div>
+            <div>
+              <label class="field-label">资金来源</label>
+              <select id="newProjFunding"></select>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div><label class="field-label">公文文种</label>
+              <select id="newProjDocType"><option value="请示" selected>请示</option><option value="报告">报告</option></select></div>
+            <div></div>
+          </div>
+          <div>
+            <label class="field-label">选择整治类型模板（创建后随时自由增删）</label>
+            <div class="scenario-grid" id="scenarioPicker"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close-modal="modalNewProject">取消</button>
+        <button class="btn btn-primary" id="btnConfirmNewProject">创建并进入编辑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TYS3-6 ATLAS VIEWER -->
+  <div class="modal-backdrop hidden" id="modalAtlas">
+    <div class="modal modal-xl">
+      <div class="modal-head">
+        <h3>《重庆市小交通量农村公路设计通用图》TYS3-6 及挡墙断面参数库</h3>
+        <button class="modal-close" data-close-modal="modalAtlas">×</button>
+      </div>
+      <div class="modal-body">
+        <table class="price-table">
+          <thead>
+            <tr>
+              <th>分类</th>
+              <th>图集编号</th>
+              <th>断面名称</th>
+              <th>墙高</th>
+              <th>每延米方量</th>
+              <th>参考墙底宽</th>
+              <th>核对说明</th>
+            </tr>
+          </thead>
+          <tbody id="atlasTableBody"></tbody>
+        </table>
+        <div class="atlas-notes" id="atlasNotesBox"></div>
+        <div class="atlas-images-grid">
+          <figure>
+            <img src="/assets/atlas/tys3_6_drainage.png" alt="TYS3-6挡墙泄水孔及尺寸图示" />
+            <figcaption>图1：通用图 TYS3-6 挡土墙泄水孔、反滤回填及尺寸图示（原图节选）</figcaption>
+          </figure>
+          <figure>
+            <img src="/assets/atlas/wall_typical_ref.png" alt="衡重式挡墙典型剖面及对照表" />
+            <figcaption>图2：衡重式挡土墙典型剖面、泄水孔布置及4m~12m尺寸参考对照表</figcaption>
+          </figure>
+          <figure>
+            <img src="/assets/atlas/hanlong_2m_section.png" alt="2m高重力式路肩挡墙示意" />
+            <figcaption>图3：2.00m 重力式路肩挡墙方案阶段估算断面示意（1.60m³/延米）</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MERGED PARTY COMMITTEE AGENDA -->
+  <div class="modal-backdrop hidden" id="modalMergedAgenda">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>多项目合并生成《党工委议题审批表》</h3>
+        <button class="modal-close" data-close-modal="modalMergedAgenda">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="xs muted">参考《关于确定李渡街道百荣路路面及挡墙整治方案的事宜》，勾选多个已编制项目可合并生成同一份党工委上会议题并自动汇总总投资。</p>
+        <div id="mergedProjectChecks" class="merged-checks"></div>
+        <div class="mt-10">
+          <button class="btn btn-secondary btn-sm" id="btnGenMergedPreview">汇总生成合并议题内容</button>
+        </div>
+        <div id="mergedPreviewArea" class="form-stack mt-10 hidden">
+          <div><label class="field-label">合并议题题目</label><input type="text" id="mgTitle" /></div>
+          <div class="form-grid-2">
+            <div><label class="field-label">提请人员</label><input type="text" id="mgProposer" value="" /></div>
+            <div><label class="field-label">提请时间</label><input type="text" id="mgDate" /></div>
+          </div>
+          <div><label class="field-label">一、背景及过程</label><textarea id="mgBg" rows="3"></textarea></div>
+          <div><label class="field-label">二、基本情况（自动汇总各子项目金额与资金来源）</label><textarea id="mgBasics" rows="5"></textarea></div>
+          <div><label class="field-label">建议</label><textarea id="mgSuggestion" rows="3"></textarea></div>
+          <div id="mergedExportResult" class="export-result hidden"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close-modal="modalMergedAgenda">关闭</button>
+        <button class="btn btn-primary" id="btnExportMergedAgenda">导出合并党工委议题 Word</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: APPLY BUDGET TEMPLATE -->
+  <div class="modal-backdrop hidden" id="modalBudgetTpl">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>套用已保存的自定义清单模板</h3>
+        <button class="modal-close" data-close-modal="modalBudgetTpl">×</button>
+      </div>
+      <div class="modal-body" id="budgetTplList"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRICE UPDATE PREVIEW -->
+  <div class="modal-backdrop hidden" id="modalPricePreview">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3>核对并应用最新材料信息价</h3>
+        <button class="modal-close" data-close-modal="modalPricePreview">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="pricePreviewMsg" class="alert-banner info" style="display:block"></div>
+        <div class="form-grid-2 mb-10">
+          <div><label class="field-label">期次</label><input type="text" id="pricePreviewPeriod" placeholder="如 2026年第11期" /></div>
+          <div><label class="field-label">来源</label><input type="text" id="pricePreviewSource" /></div>
+        </div>
+        <div class="table-wrap">
+          <table class="price-table">
+            <thead><tr><th style="width:34px"><input type="checkbox" id="pricePreviewAll" checked /></th><th style="width:56px">编码</th><th>材料</th><th style="width:60px">单位</th><th style="width:90px" class="num">原价</th><th style="width:110px" class="num">新价</th><th>文件中的原始行</th></tr></thead>
+            <tbody id="pricePreviewBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close-modal="modalPricePreview">取消</button>
+        <button class="btn btn-primary" id="btnApplyPriceUpdates">应用勾选的价格</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js?v=2.1"></script>
+</body>
+</html>
